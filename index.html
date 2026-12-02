@@ -490,8 +490,11 @@ input[type="text"], input[type="search"], input[type="password"], input[type="ur
     try {
       cam = new Html5Qrcode('camView', { formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128],verbose: false});
       await cam.start(
-        { facingMode: 'environment' },
-        { fps: 10, qrbox: function (vw, vh) { return { width: Math.floor(vw * 0.85), height: Math.floor(Math.min(vh, vw * 0.7) * 0.75) }; } },
+        { facingMode: 'environment' 
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        },
+        { fps: 15, qrbox: function (vw, vh) { return { width: Math.floor(vw * 0.85), height: Math.floor(Math.min(vh, vw * 0.7) * 0.75) }; } },
         function (text) {
           var now = Date.now();
           if (now < camUntil) return;
