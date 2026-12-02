@@ -488,7 +488,7 @@ input[type="text"], input[type="search"], input[type="password"], input[type="ur
     $('camBtn').textContent = 'Stop camera';
     $('camMsg').textContent = 'Starting the camera...';
     try {
-      cam = new Html5Qrcode('camView', { verbose: false });
+      cam = new Html5Qrcode('camView', { formatsToSupport: [Html5QrcodeSupportedFormats.CODE_128],verbose: false});
       await cam.start(
         { facingMode: 'environment' },
         { fps: 10, qrbox: function (vw, vh) { return { width: Math.floor(vw * 0.85), height: Math.floor(Math.min(vh, vw * 0.7) * 0.75) }; } },
