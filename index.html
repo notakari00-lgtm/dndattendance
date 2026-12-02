@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DND Check-in</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f2f5f4; --surface: #ffffff; --surface2: #e7edeb; --ink: #13201e; --muted: #566866; --line: #d2dbd8;
+  --accent: #0b6b63; --accent-ink: #ffffff;
+  --good: #1a7f45; --good-bg: #dcf2e4; --warn: #8f5400; --warn-bg: #fcebc6; --bad: #b3261e; --bad-bg: #fadfdc; --on-sem: #ffffff;
+  --display: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --body: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0e1615; --surface: #162120; --surface2: #1e2c2a; --ink: #e6eeec; --muted: #9db0ac; --line: #2b3b38;
+    --accent: #4fc3b6; --accent-ink: #06201d;
+    --good: #5fd08a; --good-bg: #17382a; --warn: #f0b955; --warn-bg: #3b2d0e; --bad: #ff8a80; --bad-bg: #431a1b; --on-sem: #0d1512;
+  }
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body);
+  padding: 0 max(16px, env(safe-area-inset-left, 0px)) 40px max(16px, env(safe-area-inset-left, 0px));
+  padding-top: env(safe-area-inset-top, 0px);
+}
+.wrap { max-width: 760px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--display); margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+.top { position: sticky; top: 0; z-index: 5; background: var(--bg); padding-top: 14px; border-bottom: 1px solid var(--line); }
+.top-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.top h1 { font-size: 1.25rem; letter-spacing: -0.01em; }
+.top-right { display: flex; gap: 10px; align-items: baseline; }
+.station-tag { font-size: 0.8rem; color: var(--muted); }
+.link { background: none; border: 0; padding: 0; color: var(--accent); font-weight: 600; cursor: pointer; font-size: 0.85rem; text-decoration: underline; }
+.counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.num { display: flex; flex-direction: column; min-width: 0; }
+.num b { font-family: var(--display); font-size: 1.9rem; line-height: 1.1; font-variant-numeric: tabular-nums; font-weight: 700; }
+.num span { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.bar { height: 8px; background: var(--surface2); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; }
+.banner { margin-top: 10px; padding: 8px 12px; border-radius: 8px; font-size: 0.88rem; }
+.banner.warn { background: var(--warn-bg); color: var(--warn); }
+.banner.bad { background: var(--bad-bg); color: var(--bad); }
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 12px; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 10px 4px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 0.92rem; }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
+
+.view { padding-top: 18px; display: flex; flex-direction: column; gap: 16px; }
+.view > * { min-width: 0; }
+label.lbl { display: block; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+input[type="text"], input[type="search"], input[type="password"], input[type="url"], select {
+  width: 100%; background: var(--surface); border: 1.5px solid var(--line); border-radius: 8px; padding: 11px 12px;
+}
+#scanIn { font-size: 1.15rem; border-color: var(--accent); font-family: var(--display); letter-spacing: 0.02em; }
+.note { min-height: 1.3em; margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
+
+.result { display: flex; gap: 16px; align-items: flex-start; padding: 22px 18px; border: 2px solid var(--line); border-radius: 14px; background: var(--surface); min-height: 190px; }
+.result .glyph { flex: none; width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-family: var(--display); font-size: 2rem; font-weight: 700; background: var(--surface2); color: var(--muted); }
+.r-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 4px; }
+.r-label { font-size: 0.78rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.r-text h2 { font-size: clamp(1.7rem, 6vw, 2.6rem); line-height: 1.1; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+#rSub { font-size: 1.05rem; overflow-wrap: anywhere; }
+.r-meta { font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.r-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.result.good { background: var(--good-bg); border-color: var(--good); }
+.result.good .glyph { background: var(--good); color: var(--on-sem); }
+.result.good .r-label { color: var(--good); }
+.result.warn { background: var(--warn-bg); border-color: var(--warn); }
+.result.warn .glyph { background: var(--warn); color: var(--on-sem); }
+.result.warn .r-label { color: var(--warn); }
+.result.bad { background: var(--bad-bg); border-color: var(--bad); }
+.result.bad .glyph { background: var(--bad); color: var(--on-sem); }
+.result.bad .r-label { color: var(--bad); }
+
+.scan-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#camBox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+#camView { width: 100%; max-width: 100%; border-radius: 8px; overflow: hidden; background: #000; min-height: 220px; }
+.tip { font-size: 0.85rem; color: var(--muted); max-width: 62ch; }
+
+.btn { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 8px; padding: 10px 16px; font-weight: 600; cursor: pointer; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.btn.small { padding: 6px 12px; font-size: 0.88rem; }
+.btn.danger { background: var(--bad); color: var(--on-sem); }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.card h3 { font-size: 1.05rem; }
+.hint { font-size: 0.85rem; color: var(--muted); }
+.row2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.field { min-width: 0; }
+.msg { font-size: 0.9rem; padding: 8px 12px; border-radius: 8px; background: var(--surface2); }
+.msg.good { background: var(--good-bg); color: var(--good); }
+.msg.warn { background: var(--warn-bg); color: var(--warn); }
+.msg.bad { background: var(--bad-bg); color: var(--bad); }
+
+.filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 150px); gap: 8px; }
+.list { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.prow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+.prow:last-child { border-bottom: 0; }
+.pname { font-weight: 600; overflow-wrap: anywhere; }
+.pmeta { font-size: 0.82rem; color: var(--muted); overflow-wrap: anywhere; }
+.pact { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.chip { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
+.chip.good { background: var(--good-bg); color: var(--good); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.bad { background: var(--bad-bg); color: var(--bad); }
+.chip.mute { background: var(--surface2); color: var(--muted); }
+.empty { padding: 24px 16px; text-align: center; color: var(--muted); }
+.undo-box { border: 2px solid var(--warn); background: var(--warn-bg); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.stations { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.st { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.st b { font-family: var(--display); font-size: 1.4rem; font-variant-numeric: tabular-nums; display: block; }
+.st span { font-size: 0.78rem; color: var(--muted); }
+.lrow { display: grid; grid-template-columns: 4.6rem auto minmax(0, 1fr); gap: 4px 10px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); font-size: 0.9rem; }
+.lrow:last-child { border-bottom: 0; }
+.lrow time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.lrow .who { min-width: 0; overflow-wrap: anywhere; }
+.lrow .who small { color: var(--muted); display: block; font-size: 0.78rem; }
+
+@media (max-width: 440px) {
+  .result { padding: 16px 14px; gap: 12px; }
+  .result .glyph { width: 52px; height: 52px; font-size: 1.6rem; }
+  .lrow { grid-template-columns: 4rem minmax(0, 1fr); }
+  .lrow .chip { grid-column: 2; justify-self: start; }
+  .lrow .who { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="top-row">
+      <h1>DND Check-in</h1>
+      <div class="top-right">
+        <span class="station-tag" id="stationTag"></span>
+        <button type="button" class="link" id="openSettings">Settings</button>
+      </div>
+    </div>
+    <div class="counts">
+      <div class="num"><b id="cIn">0</b><span>Checked in</span></div>
+      <div class="num"><b id="cLeft">0</b><span>Still to come</span></div>
+      <div class="num"><b id="cReg">0</b><span>Registered</span></div>
+    </div>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <p class="banner warn" id="conn" hidden></p>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button type="button" role="tab" data-tab="scan" aria-selected="true">Scan</button>
+      <button type="button" role="tab" data-tab="desk" aria-selected="false">Desk</button>
+      <button type="button" role="tab" data-tab="log" aria-selected="false">Activity</button>
+      <button type="button" role="tab" data-tab="admin" aria-selected="false">Admin</button>
+    </nav>
+  </header>
+
+  <!-- SETTINGS -->
+  <section class="view" id="view-set" hidden>
+    <div class="card">
+      <h3>Connect this device</h3>
+      <p class="hint">Enter the passcode the committee gave you and choose which scanner this device is. You only do this once per device.</p>
+      <div class="field" id="urlField" hidden>
+        <label class="lbl" for="setUrl">Web app link</label>
+        <input id="setUrl" type="url" autocomplete="off" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div class="row2">
+        <div class="field">
+          <label class="lbl" for="setPass">Passcode</label>
+          <input id="setPass" type="password" autocomplete="off">
+        </div>
+        <div class="field">
+          <label class="lbl" for="setStation">This device is</label>
+          <select id="setStation"></select>
+        </div>
+      </div>
+      <div class="btnrow">
+        <button type="button" class="btn" id="setSave">Save and connect</button>
+        <button type="button" class="btn ghost" id="setSound">Sound on</button>
+      </div>
+      <p class="msg" id="setMsg" hidden></p>
+    </div>
+  </section>
+
+  <!-- SCAN -->
+  <section class="view" id="view-scan">
+    <div>
+      <label class="lbl" for="scanIn">Scan a badge</label>
+      <input id="scanIn" type="text" inputmode="none" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Ready for the scanner">
+      <p class="note" id="scanNote" aria-live="polite"></p>
+    </div>
+    <div class="scan-actions">
+      <button type="button" class="btn" id="camBtn">Use phone camera</button>
+    </div>
+    <div id="camBox" hidden>
+      <div id="camView"></div>
+      <p class="hint" id="camMsg">Hold the badge in the frame.</p>
+    </div>
+    <div class="result" id="result" aria-live="assertive">
+      <div class="glyph" id="rGlyph">&middot;</div>
+      <div class="r-text">
+        <p class="r-label" id="rLabel">Ready</p>
+        <h2 id="rTitle">Scan a badge</h2>
+        <p id="rSub">The result shows here in green, amber or red.</p>
+        <p class="r-meta" id="rMeta"></p>
+        <div class="r-actions" id="rActions"></div>
+      </div>
+    </div>
+    <p class="tip">With a handheld scanner, click once anywhere on this page, then scan. The scanner types the badge ID and presses Enter. If a badge cannot be read, use the Desk tab to find the person by name.</p>
+  </section>
+
+  <!-- DESK -->
+  <section class="view" id="view-desk" hidden>
+    <div class="filters">
+      <div class="field">
+        <label class="lbl" for="deskSearch">Find by name, ID or group</label>
+        <input id="deskSearch" type="search" autocomplete="off" placeholder="Start typing">
+      </div>
+      <div class="field">
+        <label class="lbl" for="deskFilter">Show</label>
+        <select id="deskFilter">
+          <option value="all">Everyone</option>
+          <option value="out">Not yet in</option>
+          <option value="in">Checked in</option>
+        </select>
+      </div>
+    </div>
+    <div class="btnrow"><button type="button" class="btn ghost small" id="deskRefresh">Refresh list</button></div>
+    <div class="msg" id="deskMsg" hidden></div>
+    <div class="undo-box" id="undoBox" hidden>
+      <h3 id="undoTitle">Undo check-in</h3>
+      <div class="row2">
+        <div class="field">
+          <label class="lbl" for="undoReason">Reason</label>
+          <select id="undoReason">
+            <option>Scanned by mistake</option>
+            <option>Wrong person scanned</option>
+            <option>Badge was shared or lent</option>
+            <option>Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl" for="undoNote">Note (optional)</label>
+          <input id="undoNote" type="text" autocomplete="off">
+        </div>
+      </div>
+      <div class="btnrow">
+        <button type="button" class="btn danger" id="undoGo">Undo check-in</button>
+        <button type="button" class="btn ghost" id="undoCancel">Cancel</button>
+      </div>
+    </div>
+    <div class="list" id="deskList"></div>
+    <p class="tip" id="deskHint"></p>
+  </section>
+
+  <!-- ACTIVITY -->
+  <section class="view" id="view-log" hidden>
+    <div>
+      <h3>By scanner</h3>
+      <p class="tip">People checked in, grouped by the device that marked them.</p>
+    </div>
+    <div class="stations" id="stations"></div>
+    <div>
+      <h3>Latest scans</h3>
+      <p class="tip">Includes repeat scans and badges that were not on the list. The full record is in the Log tab of your Google Sheet.</p>
+    </div>
+    <div class="list" id="logList"></div>
+  </section>
+
+  <!-- ADMIN -->
+  <section class="view" id="view-admin" hidden>
+    <p class="msg" id="adminLock" hidden>This tab needs the committee passcode. Open Settings and enter it.</p>
+    <div class="card" id="walkCard">
+      <h3>Add a walk-in</h3>
+      <p class="hint">For someone who turned up without being registered. This adds them to the sheet and checks them in. Leave the ID blank to make one up.</p>
+      <div class="row2">
+        <div class="field"><label class="lbl" for="wiName">Name</label><input id="wiName" type="text" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="wiGroup">Group or table</label><input id="wiGroup" type="text" autocomplete="off"></div>
+        <div class="field"><label class="lbl" for="wiId">Badge ID (optional)</label><input id="wiId" type="text" autocomplete="off"></div>
+      </div>
+      <div><button type="button" class="btn" id="wiGo">Add and check in</button></div>
+      <p class="msg" id="wiMsg" hidden></p>
+    </div>
+    <div class="card" id="sheetCard" hidden>
+      <h3>Records</h3>
+      <p class="hint">Every check-in, undo and walk-in is saved in your Google Sheet. Download it as Excel from the sheet's File menu for a backup.</p>
+      <div><a class="btn" id="sheetLink" target="_blank" rel="noopener">Open the Google Sheet</a></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ===== Paste your Web app link between the quotes (ends in /exec). ===== */
+  var CONFIG = {
+    API_URL: 'PASTE_WEB_APP_URL_HERE',
+    SHEET_URL: ''            // optional: link to your Google Sheet, shown on the Admin tab
+  };
+  var STATIONS = ['Scanner 1', 'Scanner 2', 'Scanner 3', 'Scanner 4', 'Scanner 5', 'Help desk', 'Phone 1', 'Phone 2', 'Phone 3', 'Phone 4', 'Phone 5'];
+
+  var $ = function (id) { return document.getElementById(id); };
+  function h(tag, props) {
+    var el = document.createElement(tag);
+    if (props) {
+      for (var k in props) {
+        var v = props[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+        else if (k === 'dataset') { for (var dk in v) el.dataset[dk] = v[dk]; }
+        else el.setAttribute(k, v === true ? '' : v);
+      }
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var kid = arguments[i];
+      if (kid == null || kid === false) continue;
+      el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    }
+    return el;
+  }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clean(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f]/g, '').trim(); }
+  function fmtTime(s) {
+    var m = /(\d{2}):(\d{2})/.exec(String(s || ''));
+    if (!m) return '';
+    var hr = Number(m[1]), ap = hr >= 12 ? 'pm' : 'am';
+    hr = hr % 12 || 12;
+    return hr + ':' + m[2] + ' ' + ap;
+  }
+
+  var apiUrl = /^https:\/\//.test(CONFIG.API_URL) ? CONFIG.API_URL : (load('dnd.url') || '');
+  var S = {
+    pass: load('dnd.pass') || '',
+    station: load('dnd.station') || 'Scanner 1',
+    sound: load('dnd.sound') !== 'off',
+    role: ''
+  };
+  if (STATIONS.indexOf(S.station) < 0) S.station = STATIONS[0];
+  var activeTab = 'scan';
+  var stats = { registered: 0, checkedIn: 0, byStation: {} };
+  var deskRows = [];
+  var deskLoaded = false;
+  var recent = new Map();
+  var chain = Promise.resolve(), pending = 0;
+  var undoCode = null, undoName = '';
+  var audioCtx = null;
+  var cam = null, camUntil = 0, camOn = false;
+
+  /* ---------- api ---------- */
+  async function api(action, payload) {
+    if (!apiUrl) return { ok: false, error: 'nourl' };
+    var ctrl = new AbortController();
+    var timer = setTimeout(function () { ctrl.abort(); }, 25000);
+    try {
+      var body = Object.assign({ action: action, pass: S.pass }, payload || {});
+      var res = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctrl.signal, redirect: 'follow' });
+      return await res.json();
+    } catch (e) {
+      return { ok: false, error: 'network' };
+    } finally { clearTimeout(timer); }
+  }
+  function errMsg(r) {
+    var e = r && r.error;
+    if (e === 'network') return 'Could not reach the sheet. Check the internet connection and scan again.';
+    if (e === 'unauthorized') return 'Wrong passcode. Open Settings and enter it again.';
+    if (e === 'setup') return r.message || 'The sheet script is not set up yet.';
+    if (e === 'busy') return 'The sheet is busy. Scan again in a moment.';
+    if (e === 'nourl') return 'No web app link set. Open Settings.';
+    if (e === 'admin') return 'This needs the committee passcode.';
+    return (r && (r.message || r.error)) || 'Something went wrong. Try again.';
+  }
+
+  /* ---------- sound ---------- */
+  function tone(freq, start, dur, type) {
+    var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, audioCtx.currentTime + start);
+    g.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + start + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + start + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(audioCtx.currentTime + start); o.stop(audioCtx.currentTime + start + dur + 0.02);
+  }
+  function beep(kind) {
+    if (!S.sound) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      if (kind === 'ok') { tone(880, 0, 0.12); tone(1320, 0.13, 0.16); }
+      else if (kind === 'dup') { tone(520, 0, 0.14, 'square'); tone(520, 0.2, 0.14, 'square'); }
+      else tone(180, 0, 0.5, 'sawtooth');
+    } catch (e) {}
+  }
+
+  /* ---------- result panel ---------- */
+  function showResult(kind, glyph, label, title, sub, meta, actions) {
+    $('result').className = 'result ' + kind;
+    $('rGlyph').textContent = glyph;
+    $('rLabel').textContent = label;
+    $('rTitle').textContent = title;
+    $('rSub').textContent = sub || '';
+    $('rMeta').textContent = meta || '';
+    var box = $('rActions');
+    box.replaceChildren();
+    (actions || []).forEach(function (a) { if (a) box.append(a); });
+  }
+  function note(text) {
+    $('scanNote').textContent = text;
+    setTimeout(function () { if ($('scanNote').textContent === text) $('scanNote').textContent = pending ? $('scanNote').textContent : ''; }, 2500);
+  }
+  function flash(id, kind, text) {
+    var el = $(id);
+    el.className = 'msg' + (kind ? ' ' + kind : '');
+    el.textContent = text;
+    el.hidden = false;
+  }
+  function metaLine(person, at, station) {
+    var bits = [];
+    if (person && person.id) bits.push('ID ' + person.id);
+    if (at) bits.push(fmtTime(at));
+    if (station) bits.push(station);
+    return bits.join('  ·  ');
+  }
+  function isAdmin() { return S.role === 'admin'; }
+
+  function showCheckin(r, code, method) {
+    if (!r.ok) {
+      showResult('bad', '✕', 'Not saved', 'Scan again', errMsg(r), 'Badge ' + code, []);
+      beep('bad');
+      return;
+    }
+    if (r.result === 'ok') {
+      showResult('good', '✓', method === 'manual' ? 'Checked in from desk' : 'Welcome', r.person.name || code, r.person.group || 'Checked in', metaLine(r.person, r.at, r.station), [
+        isAdmin() ? h('button', { type: 'button', class: 'btn ghost small', onclick: function () { openUndo(code, r.person.name); setTab('desk'); } }, 'Undo this check-in') : null
+      ]);
+      beep('ok');
+    } else if (r.result === 'dup') {
+      showResult('warn', '!', 'Already checked in', r.person.name || code, 'Checked in at ' + fmtTime(r.at) + (r.station ? ' at ' + r.station : ''), r.person.id ? 'ID ' + r.person.id : '', []);
+      beep('dup');
+    } else {
+      showResult('bad', '✕', 'Not registered', code, 'This badge is not on the list. Send the person to the help desk.', '', [
+        isAdmin() ? h('button', { type: 'button', class: 'btn small', onclick: function () { setTab('admin'); $('wiId').value = code; $('wiName').focus(); } }, 'Register as walk-in') : null
+      ]);
+      beep('bad');
+    }
+  }
+
+  /* ---------- scanning (queued so results show in scan order) ---------- */
+  function paintPending() { $('scanNote').textContent = pending > 1 ? (pending - 1) + ' more waiting...' : ''; }
+  function enqueue(raw, method) {
+    pending++; paintPending();
+    chain = chain.then(function () { return processScan(raw, method); }).catch(function () {}).then(function () { pending--; paintPending(); });
+  }
+  async function processScan(raw, method) {
+    var code = clean(raw);
+    if (!code) return;
+    if (code.length > 120) { showResult('bad', '✕', 'Unreadable scan', 'Scan again', 'The scanner sent too much text. Try the badge again.', '', []); beep('bad'); return; }
+    var key = code.toUpperCase(), now = Date.now();
+    var last = recent.get(key);
+    if (last && now - last < 3000) { note('Same badge scanned again, ignored.'); return; }
+    recent.set(key, now);
+    showResult('', '…', 'Checking', code, '', '', []);
+    var r = await api('checkin', { code: code, station: S.station, method: method });
+    if (!r.ok) recent.delete(key);
+    showCheckin(r, code, method);
+    if (r.ok) refreshStats();
+  }
+
+  /* ---------- camera ---------- */
+  async function startCam() {
+    if (!window.Html5Qrcode) { showResult('bad', '✕', 'Camera unavailable', 'Scanner library did not load', 'Check the internet connection and reload the page.', '', []); return; }
+    $('camBox').hidden = false;
+    $('camBtn').textContent = 'Stop camera';
+    $('camMsg').textContent = 'Starting the camera...';
+    try {
+      cam = new Html5Qrcode('camView', { verbose: false });
+      await cam.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: function (vw, vh) { return { width: Math.floor(vw * 0.85), height: Math.floor(Math.min(vh, vw * 0.7) * 0.75) }; } },
+        function (text) {
+          var now = Date.now();
+          if (now < camUntil) return;
+          camUntil = now + 1800;
+          try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) {}
+          enqueue(text, 'camera');
+        },
+        function () {}
+      );
+      camOn = true;
+      $('camMsg').textContent = 'Hold the badge in the frame.';
+    } catch (e) {
+      camOn = false;
+      $('camMsg').textContent = 'Could not open the camera. Allow camera access for this page in the browser, then try again.';
+      $('camBtn').textContent = 'Use phone camera';
+      try { if (cam) cam.clear(); } catch (e2) {}
+      cam = null;
+    }
+  }
+  async function stopCam() {
+    $('camBox').hidden = true;
+    $('camBtn').textContent = 'Use phone camera';
+    var c = cam; cam = null; camOn = false;
+    if (c) { try { await c.stop(); } catch (e) {} try { c.clear(); } catch (e) {} }
+  }
+
+  /* ---------- stats, list, activity ---------- */
+  function renderCounts() {
+    $('cReg').textContent = stats.registered;
+    $('cIn').textContent = stats.checkedIn;
+    $('cLeft').textContent = Math.max(0, stats.registered - stats.checkedIn);
+    $('barFill').style.width = (stats.registered ? Math.round(stats.checkedIn / stats.registered * 100) : 0) + '%';
+  }
+  async function refreshStats() {
+    if (!S.pass || !apiUrl) return;
+    var r = await api('stats');
+    if (r.ok) { stats = r.stats; renderCounts(); $('conn').hidden = true; if (activeTab === 'log') renderStations(); }
+    else if (r.error === 'network') { $('conn').hidden = false; $('conn').textContent = 'Cannot reach the sheet. Scans will not be saved until this clears.'; }
+  }
+  function statusChip(p) {
+    return p.in ? h('span', { class: 'chip good' }, 'In ' + fmtTime(p.at) + (p.station ? ' · ' + p.station : '')) : h('span', { class: 'chip mute' }, 'Not yet in');
+  }
+  function renderDesk() {
+    var q = $('deskSearch').value.trim().toLowerCase(), f = $('deskFilter').value;
+    var terms = q ? q.split(/\s+/) : [];
+    var rows = deskRows.filter(function (p) {
+      if (f === 'in' && !p.in) return false;
+      if (f === 'out' && p.in) return false;
+      if (!terms.length) return true;
+      var hay = (p.name + ' ' + p.id + ' ' + p.group).toLowerCase();
+      return terms.every(function (t) { return hay.indexOf(t) >= 0; });
+    }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var list = $('deskList');
+    list.replaceChildren();
+    if (!deskRows.length) { list.append(h('p', { class: 'empty' }, deskLoaded ? 'No participants found in the sheet.' : 'Loading the list...')); $('deskHint').textContent = ''; return; }
+    if (!rows.length) list.append(h('p', { class: 'empty' }, 'No one matches. Check the spelling, or add them as a walk-in from the Admin tab.'));
+    rows.slice(0, 60).forEach(function (p) {
+      var meta = [p.id ? 'ID ' + p.id : '', p.group, p.walkin ? 'Walk-in' : ''].filter(Boolean).join('  ·  ');
+      var acts = h('div', { class: 'pact' }, statusChip(p));
+      if (!p.in) acts.append(h('button', { type: 'button', class: 'btn small', dataset: { act: 'in', code: p.id } }, 'Check in'));
+      else if (isAdmin()) acts.append(h('button', { type: 'button', class: 'btn ghost small', dataset: { act: 'undo', code: p.id, name: p.name } }, 'Undo'));
+      list.append(h('div', { class: 'prow' }, h('div', { style: 'min-width:0' }, h('div', { class: 'pname' }, p.name || p.id), h('div', { class: 'pmeta' }, meta)), acts));
+    });
+    $('deskHint').textContent = rows.length > 60 ? 'Showing 60 of ' + rows.length + '. Type more of the name to narrow it down.' : rows.length + ' shown.';
+  }
+  async function loadDesk() {
+    if (!S.pass || !apiUrl) return;
+    var r = await api('list');
+    if (r.ok) { deskRows = r.rows; deskLoaded = true; renderDesk(); }
+    else { deskLoaded = true; flash('deskMsg', 'bad', errMsg(r)); renderDesk(); }
+  }
+  function renderStations() {
+    var st = $('stations');
+    st.replaceChildren();
+    var names = Object.keys(stats.byStation || {}).sort();
+    if (!names.length) st.append(h('p', { class: 'tip' }, 'No one checked in yet.'));
+    names.forEach(function (n) { st.append(h('div', { class: 'st' }, h('b', null, String(stats.byStation[n])), h('span', null, n))); });
+  }
+  var LABEL = { 'Checked in': ['Checked in', 'good'], 'Repeat scan': ['Repeat scan', 'warn'], 'Not registered': ['Not on list', 'bad'], 'Undone': ['Undone', 'warn'], 'Walk-in added': ['Walk-in', 'good'] };
+  async function loadRecent() {
+    if (!S.pass || !apiUrl) return;
+    var r = await api('recent');
+    var list = $('logList');
+    list.replaceChildren();
+    if (!r.ok) { list.append(h('p', { class: 'empty' }, errMsg(r))); return; }
+    if (!r.rows.length) { list.append(h('p', { class: 'empty' }, 'No scans yet.')); return; }
+    r.rows.forEach(function (x) {
+      var lab = LABEL[x.result] || [x.result, 'mute'];
+      var sub = [x.station, x.method && x.method !== 'scan' ? x.method : '', x.result === 'Not registered' ? 'Code ' + x.code : '', x.detail].filter(Boolean).join('  ·  ');
+      list.append(h('div', { class: 'lrow' }, h('time', null, fmtTime(x.at)), h('span', { class: 'chip ' + lab[1] }, lab[0]), h('div', { class: 'who' }, x.name || x.code || 'Unknown badge', h('small', null, sub))));
+    });
+  }
+
+  /* ---------- desk actions ---------- */
+  async function manualCheckIn(code) {
+    var r = await api('checkin', { code: code, station: S.station, method: 'manual' });
+    if (!r.ok) { flash('deskMsg', 'bad', errMsg(r)); beep('bad'); return; }
+    if (r.result === 'ok') { flash('deskMsg', 'good', r.person.name + ' is checked in.'); beep('ok'); }
+    else if (r.result === 'dup') { flash('deskMsg', 'warn', r.person.name + ' was already checked in at ' + fmtTime(r.at) + (r.station ? ' (' + r.station + ')' : '') + '.'); beep('dup'); }
+    else { flash('deskMsg', 'bad', 'That badge is no longer on the list.'); beep('bad'); }
+    await loadDesk(); refreshStats();
+  }
+  function openUndo(code, name) {
+    undoCode = code; undoName = name || code;
+    $('undoTitle').textContent = 'Undo check-in for ' + undoName;
+    $('undoNote').value = '';
+    $('undoBox').hidden = false;
+    $('undoBox').scrollIntoView({ block: 'nearest' });
+  }
+  function closeUndo() { undoCode = null; $('undoBox').hidden = true; }
+  async function confirmUndo() {
+    if (!undoCode) return;
+    var reason = $('undoReason').value, n = $('undoNote').value.trim();
+    if (n) reason += ': ' + n;
+    $('undoGo').disabled = true;
+    var r = await api('undo', { code: undoCode, station: S.station, reason: reason });
+    $('undoGo').disabled = false;
+    if (!r.ok) { flash('deskMsg', 'bad', errMsg(r)); return; }
+    if (r.result === 'notin') flash('deskMsg', 'warn', undoName + ' is not checked in, nothing to undo.');
+    else { flash('deskMsg', 'good', 'Undid the check-in for ' + undoName + '. They can be scanned again.'); recent.delete(String(undoCode).toUpperCase()); }
+    closeUndo(); await loadDesk(); refreshStats();
+  }
+  async function addWalkIn() {
+    var name = $('wiName').value.trim();
+    if (!name) { flash('wiMsg', 'bad', 'Enter the person’s name.'); return; }
+    $('wiGo').disabled = true;
+    var r = await api('walkin', { name: name, group: $('wiGroup').value.trim(), code: $('wiId').value.trim(), station: S.station });
+    $('wiGo').disabled = false;
+    if (!r.ok) { flash('wiMsg', 'bad', errMsg(r)); return; }
+    flash('wiMsg', 'good', r.person.name + ' is registered as a walk-in (ID ' + r.person.id + ') and checked in.');
+    $('wiName').value = ''; $('wiGroup').value = ''; $('wiId').value = '';
+    refreshStats(); if (deskLoaded) loadDesk();
+  }
+
+  /* ---------- tabs, settings ---------- */
+  function setTab(name) {
+    activeTab = name;
+    document.querySelectorAll('.tabs button').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === name)); });
+    ['scan', 'desk', 'log', 'admin', 'set'].forEach(function (n) { $('view-' + n).hidden = n !== name; });
+    if (name !== 'scan' && camOn) stopCam();
+    if (name === 'scan') focusScan();
+    if (name === 'desk') { renderDesk(); loadDesk(); }
+    if (name === 'log') { renderStations(); loadRecent(); }
+    if (name === 'admin') paintAdmin();
+  }
+  function focusScan() {
+    var el = $('scanIn');
+    if (activeTab === 'scan' && !camOn) { try { el.focus({ preventScroll: true }); } catch (e) {} }
+  }
+  function paintAdmin() {
+    $('adminLock').hidden = isAdmin();
+    $('walkCard').hidden = !isAdmin();
+    var showSheet = isAdmin() && /^https:\/\//.test(CONFIG.SHEET_URL);
+    $('sheetCard').hidden = !showSheet;
+    if (showSheet) $('sheetLink').setAttribute('href', CONFIG.SHEET_URL);
+  }
+  function paintSound() { $('setSound').textContent = S.sound ? 'Sound on' : 'Sound off'; }
+  async function connect(showOk) {
+    if (!apiUrl || !S.pass) return false;
+    var r = await api('ping');
+    if (r.ok) {
+      S.role = r.role; stats = r.stats; renderCounts(); paintAdmin();
+      $('conn').hidden = true;
+      if (showOk) flash('setMsg', 'good', 'Connected as ' + (r.role === 'admin' ? 'committee (can undo and add walk-ins)' : 'scanner operator') + '.');
+      return true;
+    }
+    S.role = '';
+    if (showOk) flash('setMsg', 'bad', errMsg(r));
+    return false;
+  }
+
+  /* ---------- wire up ---------- */
+  document.querySelectorAll('.tabs button').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tab); }); });
+  STATIONS.forEach(function (s) { $('setStation').append(h('option', { value: s }, s)); });
+  $('setStation').value = S.station;
+  $('stationTag').textContent = S.station;
+  $('setPass').value = S.pass;
+  if (!/^https:\/\//.test(CONFIG.API_URL)) { $('urlField').hidden = false; $('setUrl').value = apiUrl; }
+  paintSound();
+  $('openSettings').addEventListener('click', function () { setTab('set'); });
+  $('setSound').addEventListener('click', function () { S.sound = !S.sound; save('dnd.sound', S.sound ? 'on' : 'off'); paintSound(); if (S.sound) beep('ok'); });
+  $('setSave').addEventListener('click', async function () {
+    S.pass = $('setPass').value.trim();
+    S.station = $('setStation').value;
+    save('dnd.pass', S.pass); save('dnd.station', S.station);
+    $('stationTag').textContent = S.station;
+    if (!$('urlField').hidden) { apiUrl = $('setUrl').value.trim(); save('dnd.url', apiUrl); }
+    if (!apiUrl) { flash('setMsg', 'bad', 'Enter the web app link.'); return; }
+    if (!S.pass) { flash('setMsg', 'bad', 'Enter the passcode.'); return; }
+    $('setSave').disabled = true;
+    flash('setMsg', '', 'Connecting...');
+    var ok = await connect(true);
+    $('setSave').disabled = false;
+    if (ok) setTimeout(function () { setTab('scan'); }, 900);
+  });
+  $('camBtn').addEventListener('click', function () { if (camOn) stopCam(); else startCam(); });
+
+  $('scanIn').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === 'Tab') {
+      e.preventDefault();
+      var v = $('scanIn').value; $('scanIn').value = '';
+      enqueue(v, 'scan');
+    }
+  });
+  document.addEventListener('click', function (e) {
+    if (activeTab !== 'scan') return;
+    if (e.target.closest('input,select,textarea,button,a,label')) return;
+    focusScan();
+  });
+  window.addEventListener('focus', focusScan);
+  $('scanIn').addEventListener('blur', function () {
+    setTimeout(function () {
+      var a = document.activeElement;
+      if (activeTab === 'scan' && (!a || a === document.body)) focusScan();
+    }, 60);
+  });
+
+  $('deskSearch').addEventListener('input', renderDesk);
+  $('deskFilter').addEventListener('change', renderDesk);
+  $('deskRefresh').addEventListener('click', loadDesk);
+  $('deskList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    if (b.dataset.act === 'in') { b.disabled = true; manualCheckIn(b.dataset.code); }
+    else if (b.dataset.act === 'undo') openUndo(b.dataset.code, b.dataset.name);
+  });
+  $('undoGo').addEventListener('click', confirmUndo);
+  $('undoCancel').addEventListener('click', closeUndo);
+  $('wiGo').addEventListener('click', addWalkIn);
+
+  renderCounts();
+  (async function start() {
+    if (!apiUrl || !S.pass) { setTab('set'); return; }
+    var ok = await connect(false);
+    if (!ok) { setTab('set'); flash('setMsg', 'bad', 'Could not connect. Check the passcode and the web app link, then save again.'); return; }
+    focusScan();
+    setInterval(function () { if (document.visibilityState === 'visible') refreshStats(); }, 10000);
+    setInterval(function () {
+      if (document.visibilityState !== 'visible') return;
+      if (activeTab === 'log') loadRecent();
+      if (activeTab === 'desk' && !$('deskSearch').value) loadDesk();
+    }, 15000);
+  })();
+})();
+</script>
+</body>
+</html>
